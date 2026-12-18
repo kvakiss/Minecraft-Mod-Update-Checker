@@ -31,7 +31,7 @@
 
 ### Запуск и использование
 
-1. Откройте `index.html` в любом современном браузере (требуется доступ к интернету для загрузки Tailwind CSS, JSZip и запросов к Modrinth API).
+1. Откройте `Minecraft-Mod-Update-Checker.html` в любом современном браузере (требуется доступ к интернету для загрузки Tailwind CSS, JSZip и запросов к Modrinth API).
 2. Перетащите `.jar` файлы / папку `mods` или вставьте список модов в текстовое поле.
 3. Выберите версию Minecraft (или укажите свою) и загрузчик.
 4. Нажмите **«Проверить обновления»**.
@@ -75,7 +75,7 @@ A single-file web application for checking Minecraft mod updates via the public 
 
 ### Getting Started
 
-1. Open `index.html` in any modern browser (internet access is required for Tailwind CSS, JSZip, and Modrinth API requests).
+1. Open `Minecraft-Mod-Update-Checker.html` in any modern browser (internet access is required for Tailwind CSS, JSZip, and Modrinth API requests).
 2. Drop `.jar` files / a `mods` folder or paste mod names into the text area.
 3. Choose the target Minecraft version (or enter a custom one) and loader.
 4. Click **Check updates**.
