@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minecraft Mod Update Checker</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- JSZip для упаковки модов в единый ZIP-архив -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    colors: {
+                        modrinth: {
+                            green: '#1bd96a',
+                            greenHover: '#16b859',
+                            dark: '#0d1117',
+                            card: '#161b22',
+                            border: '#30363d',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #0d1117; }
+        ::-webkit-scrollbar-thumb { background: #30363d; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #484f58; }
+
+        @keyframes pulse-subtle {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+        .animate-pulse-subtle { animation: pulse-subtle 1.5s infinite; }
+
+        .dropzone-active {
+            border-color: #1bd96a !important;
+            background-color: rgba(27, 217, 106, 0.08) !important;
+        }
+    </style>
+</head>
+<body class="bg-modrinth-dark text-slate-100 min-h-screen flex flex-col antialiased selection:bg-modrinth-green/30 selection:text-modrinth-green">
+    <!-- Шапка -->
+    <header class="border-b border-modrinth-border bg-modrinth-card/80 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-modrinth-green/15 border border-modrinth-green/40 flex items-center justify-center shrink-0">
+                    <svg class="w-5 h-5 text-modrinth-green" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                        <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                        <line x1="12" y1="22.08" x2="12" y2="12"></line>
+                    </svg>
+                </div>
+                <div class="truncate">
+                    <h1 class="text-base sm:text-lg font-bold tracking-tight text-white truncate">
+                        Minecraft Mod Update Checker
+                    </h1>
+                    <p class="text-xs text-slate-400 hidden sm:block">
+                        Проверка обновлений и скачивание модов в ZIP через API Modrinth
+                    </p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <span class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-modrinth-green/10 text-modrinth-green border border-modrinth-green/30">
+                    <span class="w-2 h-2 rounded-full bg-modrinth-green"></span>
+                    Modrinth API
+                </span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Основной контент -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+        <!-- Панель ввода и настроек -->
+        <section class="bg-modrinth-card border border-modrinth-border rounded-2xl p-5 sm:p-6 shadow-xl">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Левая колонка: загрузка .jar и список модов -->
+                <div class="lg:col-span-8 space-y-4">
+                    <!-- Зона загрузки файлов и папки -->
+                    <div id="dropzone"
+                        class="border-2 border-dashed border-modrinth-border hover:border-modrinth-green/60 rounded-xl p-4 sm:p-5 bg-modrinth-dark/60 transition-all">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                            <div class="flex items-start gap-3">
+                                <div class="w-10 h-10 rounded-xl bg-modrinth-green/10 border border-modrinth-green/30 flex items-center justify-center shrink-0 mt-0.5">
+                                    <svg class="w-5 h-5 text-modrinth-green" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                        <polyline points="17 8 12 3 7 8"></polyline>
+                                        <line x1="12" y1="3" x2="12" y2="15"></line>
+                                    </svg>
+                                </div>
+                                <div>
+                                    <p class="text-sm font-medium text-white">
+                                        Перетащите <span class="text-modrinth-green">.jar</span> файлы модов сюда
+                                    </p>
+                                    <p class="text-xs text-slate-400 mt-0.5">
+                                        Название мода и текущая версия определятся автоматически из имени файла
+                                    </p>
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                                <button type="button" id="pickFilesBtn"
+                                    class="text-xs font-medium px-3 py-2 rounded-lg bg-modrinth-card hover:bg-slate-800 text-slate-200 border border-modrinth-border transition-colors cursor-pointer">
+                                    Выбрать .jar
+                                </button>
+                                <button type="button" id="pickFolderBtn"
+                                    class="text-xs font-medium px-3 py-2 rounded-lg bg-modrinth-card hover:bg-slate-800 text-slate-200 border border-modrinth-border transition-colors cursor-pointer">
+                                    Папка mods
+                                </button>
+                            </div>
+                        </div>
+                        <input type="file" id="jarFilesInput" accept=".jar,application/java-archive,application/octet-stream" multiple class="hidden">
+                        <input type="file" id="jarFolderInput" webkitdirectory directory multiple class="hidden">
+                        <p id="uploadStatus" class="text-xs text-slate-400 mt-3 hidden"></p>
+                    </div>
+
+                    <!-- Распознанные моды из файлов -->
+                    <div id="detectedModsBox" class="hidden bg-modrinth-dark/70 border border-modrinth-border rounded-xl p-3.5 space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-semibold text-slate-300">
+                                Распознанные файлы (<span id="detectedCount">0</span>)
+                            </span>
+                            <button type="button" id="clearDetectedBtn" class="text-xs text-slate-400 hover:text-rose-400 transition-colors cursor-pointer">
+                                Очистить файлы
+                            </button>
+                        </div>
+                        <div id="detectedModsList" class="flex flex-wrap gap-2 max-h-40 overflow-y-auto pr-1"></div>
+                    </div>
+
+                    <!-- Текстовое поле -->
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <label for="modsInput" class="block text-sm font-semibold text-slate-200">
+                                Список модов (по одному на строку)
+                            </label>
+                            <div class="flex items-center gap-3 text-xs">
+                                <button type="button" id="loadExampleBtn" class="text-modrinth-green hover:underline font-medium cursor-pointer">
+                                    Загрузить пример
+                                </button>
+                                <button type="button" id="clearInputBtn" class="text-slate-400 hover:text-slate-200 transition-colors cursor-pointer">
+                                    Очистить
+                                </button>
+                            </div>
+                        </div>
+                        <textarea id="modsInput" rows="6"
+                            placeholder="Например:&#10;Sodium&#10;Lithium&#10;Iris Shaders&#10;Fabric API&#10;JEI"
+                            class="w-full rounded-xl bg-modrinth-dark border border-modrinth-border focus:border-modrinth-green focus:ring-2 focus:ring-modrinth-green/20 outline-none p-3.5 text-sm text-slate-100 placeholder-slate-500 resize-y transition-all"></textarea>
+                    </div>
+                </div>
+
+                <!-- Правая колонка: версия Minecraft, загрузчик, запуск -->
+                <div class="lg:col-span-4 flex flex-col justify-between gap-4">
+                    <div class="space-y-4">
+                        <div>
+                            <label for="mcVersion" class="block text-sm font-semibold text-slate-200 mb-1.5">
+                                Версия Minecraft
+                            </label>
+                            <select id="mcVersion"
+                                class="w-full rounded-xl bg-modrinth-dark border border-modrinth-border focus:border-modrinth-green focus:ring-2 focus:ring-modrinth-green/20 outline-none px-3.5 py-2.5 text-sm text-slate-100 transition-all">
+                                <optgroup label="26.x">
+                                    <option value="26.4" selected>26.4</option>
+                                    <option value="26.3">26.3</option>
+                                    <option value="26.2">26.2</option>
+                                    <option value="26.1.2">26.1.2</option>
+                                    <option value="26.1.1">26.1.1</option>
+                                    <option value="26.1">26.1</option>
+                                </optgroup>
+                                <optgroup label="1.21.x">
+                                    <option value="1.21.11">1.21.11</option>
+                                    <option value="1.21.10">1.21.10</option>
+                                    <option value="1.21.9">1.21.9</option>
+                                    <option value="1.21.8">1.21.8</option>
+                                    <option value="1.21.7">1.21.7</option>
+                                    <option value="1.21.6">1.21.6</option>
+                                    <option value="1.21.5">1.21.5</option>
+                                    <option value="1.21.4">1.21.4</option>
+                                    <option value="1.21.3">1.21.3</option>
+                                    <option value="1.21.2">1.21.2</option>
+                                    <option value="1.21.1">1.21.1</option>
+                                    <option value="1.21">1.21</option>
+                                </optgroup>
+                                <optgroup label="1.20.x">
+                                    <option value="1.20.6">1.20.6</option>
+                                    <option value="1.20.4">1.20.4</option>
+                                    <option value="1.20.2">1.20.2</option>
+                                    <option value="1.20.1">1.20.1</option>
+                                    <option value="1.20">1.20</option>
+                                </optgroup>
+                                <optgroup label="1.19.x">
+                                    <option value="1.19.4">1.19.4</option>
+                                    <option value="1.19.2">1.19.2</option>
+                                </optgroup>
+                                <optgroup label="1.18.x – 1.16.x">
+                                    <option value="1.18.2">1.18.2</option>
+                                    <option value="1.16.5">1.16.5</option>
+                                </optgroup>
+                                <optgroup label="1.15.x – 1.12.x">
+                                    <option value="1.12.2">1.12.2</option>
+                                </optgroup>
+                                <optgroup label="Классические">
+                                    <option value="1.7.10">1.7.10</option>
+                                </optgroup>
+                                <option value="__custom__">Своя версия...</option>
+                            </select>
+                            <input type="text" id="customMcVersion" placeholder="Введите версию, например 26.5 или 1.21.12"
+                                class="hidden mt-2 w-full rounded-xl bg-modrinth-dark border border-modrinth-border focus:border-modrinth-green focus:ring-2 focus:ring-modrinth-green/20 outline-none px-3.5 py-2 text-sm text-slate-100 placeholder-slate-500">
+                        </div>
+
+                        <div>
+                            <label for="modLoader" class="block text-sm font-semibold text-slate-200 mb-1.5">
+                                Загрузчик модов
+                            </label>
+                            <select id="modLoader"
+                                class="w-full rounded-xl bg-modrinth-dark border border-modrinth-border focus:border-modrinth-green focus:ring-2 focus:ring-modrinth-green/20 outline-none px-3.5 py-2.5 text-sm text-slate-100 transition-all">
+                                <option value="all">Все загрузчики</option>
+                                <option value="fabric" selected>Fabric</option>
+                                <option value="forge">Forge</option>
+                                <option value="neoforge">NeoForge</option>
+                                <option value="quilt">Quilt</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <button type="button" id="checkBtn"
+                        class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-modrinth-green hover:bg-modrinth-greenHover text-[#0d1117] font-semibold px-5 py-3 text-sm transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-modrinth-green/20">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                            <circle cx="11" cy="11" r="8"></circle>
+                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                        </svg>
+                        <span id="checkBtnText">Проверить обновления</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Прогресс-бар -->
+            <div id="progressContainer" class="hidden mt-6 pt-5 border-t border-modrinth-border space-y-2">
+                <div class="flex items-center justify-between text-xs text-slate-300">
+                    <span id="progressText" class="animate-pulse-subtle">Подготовка проверки...</span>
+                    <span id="progressPercent" class="font-semibold text-modrinth-green">0%</span>
+                </div>
+                <div class="w-full h-2.5 rounded-full bg-modrinth-dark overflow-hidden border border-modrinth-border">
+                    <div id="progressBar" class="h-full bg-modrinth-green transition-all duration-300" style="width: 0%"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Сводка и фильтры -->
+        <section id="summarySection" class="hidden space-y-4">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div class="bg-modrinth-card border border-modrinth-border rounded-xl p-4">
+                    <p class="text-xs text-slate-400">Всего проверено</p>
+                    <p id="statTotal" class="text-2xl font-bold text-white mt-1">0</p>
+                </div>
+                <div class="bg-modrinth-card border border-modrinth-border rounded-xl p-4">
+                    <p class="text-xs text-slate-400">Найдено обновлений</p>
+                    <p id="statUpdated" class="text-2xl font-bold text-modrinth-green mt-1">0</p>
+                </div>
+                <div class="bg-modrinth-card border border-modrinth-border rounded-xl p-4">
+                    <p class="text-xs text-slate-400">Не найдено / нет версии</p>
+                    <p id="statMissing" class="text-2xl font-bold text-amber-400 mt-1">0</p>
+                </div>
+                <div class="bg-modrinth-card border border-modrinth-border rounded-xl p-4">
+                    <p class="text-xs text-slate-400">Ошибки</p>
+                    <p id="statError" class="text-2xl font-bold text-rose-400 mt-1">0</p>
+                </div>
+            </div>
+
+            <!-- Панель действий и фильтров -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-modrinth-card border border-modrinth-border rounded-xl p-3.5">
+                <div class="flex flex-wrap items-center gap-2" id="filterButtons">
+                    <button type="button" data-filter="all" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-modrinth-green text-[#0d1117] cursor-pointer">
+                        Все
+                    </button>
+                    <button type="button" data-filter="updated" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-modrinth-dark text-slate-300 hover:text-white border border-modrinth-border cursor-pointer">
+                        Только обновленные
+                    </button>
+                    <button type="button" data-filter="missing" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-modrinth-dark text-slate-300 hover:text-white border border-modrinth-border cursor-pointer">
+                        Не найдены
+                    </button>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" id="downloadZipBtn" disabled
+                        class="inline-flex items-center justify-center gap-2 text-xs font-semibold px-4 py-2 rounded-xl bg-modrinth-green hover:bg-modrinth-greenHover text-[#0d1117] transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-lg shadow-modrinth-green/15">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="7 10 12 15 17 10"></polyline>
+                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                        </svg>
+                        <span id="downloadZipText">Скачать ZIP</span>
+                    </button>
+                    <button type="button" id="copyUpdatedBtn" disabled
+                        class="inline-flex items-center justify-center gap-2 text-xs font-semibold px-3.5 py-2 rounded-xl bg-modrinth-dark hover:bg-slate-800 text-slate-200 border border-modrinth-border transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+                        Копировать список
+                    </button>
+                    <button type="button" id="exportTxtBtn" disabled
+                        class="text-xs font-medium px-3 py-2 rounded-xl bg-modrinth-dark hover:bg-slate-800 text-slate-200 border border-modrinth-border transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+                        TXT
+                    </button>
+                    <button type="button" id="exportJsonBtn" disabled
+                        class="text-xs font-medium px-3 py-2 rounded-xl bg-modrinth-dark hover:bg-slate-800 text-slate-200 border border-modrinth-border transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+                        JSON
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Результаты -->
+        <section id="resultsList" class="grid grid-cols-1 md:grid-cols-2 gap-4"></section>
+    </main>
+
+    <!-- Полупрозрачный футер -->
+    <footer class="max-w-6xl w-full mx-auto px-4 sm:px-6 py-5 text-center">
+        <p class="text-xs text-slate-400/50 select-none">
+            продукция kvakiss • большая часть продукта сделана ИИ
+        </p>
+    </footer>
+
+    <!-- Toast-уведомление -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-sm rounded-xl px-4 py-3 text-sm font-medium shadow-2xl border transition-all"></div>
+
+    <script>
+        const EXAMPLE_MODS = [
+            'Sodium',
+            'Lithium',
+            'Iris Shaders',
+            'Fabric API',
+            'Mod Menu',
+            'JEI'
+        ];
+
+        const state = {
+            detectedFiles: [], // { id, fileName, modName, currentVersion }
+            results: [],       // { query, currentVersion, status, project, version, error }
+            filter: 'all'
+        };
+
+        const els = {
+            dropzone: document.getElementById('dropzone'),
+            pickFilesBtn: document.getElementById('pickFilesBtn'),
+            pickFolderBtn: document.getElementById('pickFolderBtn'),
+            jarFilesInput: document.getElementById('jarFilesInput'),
+            jarFolderInput: document.getElementById('jarFolderInput'),
+            uploadStatus: document.getElementById('uploadStatus'),
+            detectedModsBox: document.getElementById('detectedModsBox'),
+            detectedCount: document.getElementById('detectedCount'),
+            detectedModsList: document.getElementById('detectedModsList'),
+            clearDetectedBtn: document.getElementById('clearDetectedBtn'),
+            modsInput: document.getElementById('modsInput'),
+            loadExampleBtn: document.getElementById('loadExampleBtn'),
+            clearInputBtn: document.getElementById('clearInputBtn'),
+            mcVersion: document.getElementById('mcVersion'),
+            customMcVersion: document.getElementById('customMcVersion'),
+            modLoader: document.getElementById('modLoader'),
+            checkBtn: document.getElementById('checkBtn'),
+            checkBtnText: document.getElementById('checkBtnText'),
+            progressContainer: document.getElementById('progressContainer'),
+            progressText: document.getElementById('progressText'),
+            progressPercent: document.getElementById('progressPercent'),
+            progressBar: document.getElementById('progressBar'),
+            summarySection: document.getElementById('summarySection'),
+            statTotal: document.getElementById('statTotal'),
+            statUpdated: document.getElementById('statUpdated'),
+            statMissing: document.getElementById('statMissing'),
+            statError: document.getElementById('statError'),
+            filterButtons: document.getElementById('filterButtons'),
+            downloadZipBtn: document.getElementById('downloadZipBtn'),
+            downloadZipText: document.getElementById('downloadZipText'),
+            copyUpdatedBtn: document.getElementById('copyUpdatedBtn'),
+            exportTxtBtn: document.getElementById('exportTxtBtn'),
+            exportJsonBtn: document.getElementById('exportJsonBtn'),
+            resultsList: document.getElementById('resultsList'),
+            toast: document.getElementById('toast')
+        };
+
+        let toastTimer = null;
+        function showToast(message, isError = false) {
+            clearTimeout(toastTimer);
+            els.toast.textContent = message;
+            els.toast.className = `fixed bottom-5 right-5 z-50 max-w-sm rounded-xl px-4 py-3 text-sm font-medium shadow-2xl border ${
+                isError
+                    ? 'bg-rose-950/95 text-rose-200 border-rose-500/40'
+                    : 'bg-modrinth-card/95 text-slate-100 border-modrinth-green/40'
+            }`;
+            els.toast.classList.remove('hidden');
+            toastTimer = setTimeout(() => els.toast.classList.add('hidden'), 3600);
+        }
+
+        function delay(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        function escapeHtml(str = '') {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function formatDate(iso) {
+            if (!iso) return '';
+            try {
+                return new Date(iso).toLocaleDateString('ru-RU', {
+                    day: '2-digit',
+                    month: 'short',
+                    year: 'numeric'
+                });
+            } catch {
+                return '';
+            }
+        }
+
+        function getTargetMcVersion() {
+            if (els.mcVersion.value === '__custom__') {
+                return els.customMcVersion.value.trim();
+            }
+            return els.mcVersion.value.trim();
+        }
+
+        // Парсинг имени .jar файла: вытаскиваем название мода и текущую версию
+        function parseJarFilename(filename) {
+            const rawBase = filename.replace(/\.jar$/i, '').trim();
+
+            // Убираем распространенные теги загрузчиков и версий MC в конце/середине имени
+            const withoutMcSuffix = rawBase
+                .replace(/(?:[-_+]?(?:mc|minecraft)[-_+]?(?:26\.\d+(?:\.\d+)?|1\.\d+(?:\.\d+)?))$/i, '')
+                .replace(/(?:[-_+]?(?:fabric|forge|neoforge|quilt)[-_+]?(?:26\.\d+(?:\.\d+)?|1\.\d+(?:\.\d+)?)?)$/i, '')
+                .replace(/(?:[-_+]?(?:26\.\d+(?:\.\d+)?|1\.\d+(?:\.\d+)?)[-_+]?(?:fabric|forge|neoforge|quilt))$/i, '');
+
+            // Ищем версию мода (например: 0.6.5, 1.2.3+fabric, v2.0.0-beta.1, 26.1.0-alpha.2)
+            const versionMatch = withoutMcSuffix.match(
+                /^(.*?)[-_+]+v?(\d+(?:\.\d+){1,3}(?:[-_+][A-Za-z0-9.]+)?)$/i
+            );
+
+            let modPart = withoutMcSuffix;
+            let currentVersion = '';
+
+            if (versionMatch && versionMatch[1].trim()) {
+                modPart = versionMatch[1];
+                currentVersion = versionMatch[2];
+            } else {
+                // Запасной вариант: версия в скобках или после пробела
+                const altMatch = rawBase.match(/^(.*?)\s*[\[\(]?v?(\d+(?:\.\d+){1,3}(?:[-_+][A-Za-z0-9.]+)?)[\]\)]?$/i);
+                if (altMatch && altMatch[1].trim()) {
+                    modPart = altMatch[1];
+                    currentVersion = altMatch[2];
+                }
+            }
+
+            // Чистим разделители и остатки префиксов загрузчика в начале/конце
+            const modName = modPart
+                .replace(/^(?:fabric|forge|neoforge|quilt)[-_]+/i, '')
+                .replace(/[-_+]+(?:fabric|forge|neoforge|quilt)$/i, '')
+                .replace(/[-_+]+/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+
+            return {
+                modName: modName || rawBase.replace(/[-_+]+/g, ' ').trim(),
+                currentVersion
+            };
+        }
+
+        function setUploadStatus(msg, isError = false) {
+            els.uploadStatus.textContent = msg;
+            els.uploadStatus.className = `text-xs mt-3 ${isError ? 'text-rose-400' : 'text-modrinth-green'}`;
+            els.uploadStatus.classList.remove('hidden');
+        }
+
+        function handleFiles(fileList) {
+            const jarFiles = Array.from(fileList || []).filter(f => f.name.toLowerCase().endsWith('.jar'));
+            if (jarFiles.length === 0) {
+                setUploadStatus('Среди выбранных файлов не найдено .jar модов.', true);
+                return;
+            }
+
+            let added = 0;
+            for (const file of jarFiles) {
+                const parsed = parseJarFilename(file.name);
+                if (!parsed.modName) continue;
+                const exists = state.detectedFiles.some(d => d.fileName === file.name);
+                if (!exists) {
+                    state.detectedFiles.push({
+                        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+                        fileName: file.name,
+                        modName: parsed.modName,
+                        currentVersion: parsed.currentVersion
+                    });
+                    added++;
+                }
+            }
+
+            renderDetectedFiles();
+            setUploadStatus(`Добавлено .jar файлов: ${added} (всего распознано: ${state.detectedFiles.length}).`);
+        }
+
+        function renderDetectedFiles() {
+            els.detectedCount.textContent = state.detectedFiles.length;
+            if (state.detectedFiles.length === 0) {
+                els.detectedModsBox.classList.add('hidden');
+                els.detectedModsList.innerHTML = '';
+                return;
+            }
+
+            els.detectedModsBox.classList.remove('hidden');
+            els.detectedModsList.innerHTML = state.detectedFiles.map(item => `
+                <div class="inline-flex items-center gap-1.5 bg-modrinth-card border border-modrinth-border rounded-lg px-2.5 py-1.5 text-xs">
+                    <input type="text" data-id="${item.id}" value="${escapeHtml(item.modName)}"
+                        class="detected-name-input bg-transparent text-white font-medium outline-none w-28 sm:w-36 focus:text-modrinth-green"
+                        title="Файл: ${escapeHtml(item.fileName)}">
+                    ${item.currentVersion ? `<span class="text-[11px] text-slate-400">v${escapeHtml(item.currentVersion)}</span>` : ''}
+                    <button type="button" data-remove="${item.id}" class="text-slate-500 hover:text-rose-400 ml-0.5 cursor-pointer" title="Удалить">×</button>
+                </div>
+            `).join('');
+
+            els.detectedModsList.querySelectorAll('.detected-name-input').forEach(input => {
+                input.addEventListener('change', (e) => {
+                    const target = state.detectedFiles.find(d => d.id === e.target.dataset.id);
+                    if (target) target.modName = e.target.value.trim();
+                });
+            });
+
+            els.detectedModsList.querySelectorAll('button[data-remove]').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    state.detectedFiles = state.detectedFiles.filter(d => d.id !== e.target.dataset.remove);
+                    renderDetectedFiles();
+                });
+            });
+        }
+
+        // События загрузки файлов
+        els.pickFilesBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            els.jarFilesInput.click();
+        });
+        els.pickFolderBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            els.jarFolderInput.click();
+        });
+        els.jarFilesInput.addEventListener('change', (e) => {
+            handleFiles(e.target.files);
+            e.target.value = '';
+        });
+        els.jarFolderInput.addEventListener('change', (e) => {
+            handleFiles(e.target.files);
+            e.target.value = '';
+        });
+
+        ['dragenter', 'dragover'].forEach(evt => {
+            els.dropzone.addEventListener(evt, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                els.dropzone.classList.add('dropzone-active');
+            });
+        });
+        ['dragleave', 'drop'].forEach(evt => {
+            els.dropzone.addEventListener(evt, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                els.dropzone.classList.remove('dropzone-active');
+            });
+        });
+        els.dropzone.addEventListener('drop', (e) => {
+            handleFiles(e.dataTransfer && e.dataTransfer.files);
+        });
+
+        els.clearDetectedBtn.addEventListener('click', () => {
+            state.detectedFiles = [];
+            renderDetectedFiles();
+            els.uploadStatus.classList.add('hidden');
+        });
+
+        // Версия Minecraft
+        els.mcVersion.addEventListener('change', () => {
+            if (els.mcVersion.value === '__custom__') {
+                els.customMcVersion.classList.remove('hidden');
+                els.customMcVersion.focus();
+            } else {
+                els.customMcVersion.classList.add('hidden');
+            }
+        });
+
+        els.loadExampleBtn.addEventListener('click', () => {
+            els.modsInput.value = EXAMPLE_MODS.join('\n');
+        });
+        els.clearInputBtn.addEventListener('click', () => {
+            els.modsInput.value = '';
+        });
+
+        async function fetchWithRetry(url, retries = 2) {
+            for (let attempt = 0; attempt <= retries; attempt++) {
+                const res = await fetch(url, {
+                    headers: { 'Accept': 'application/json' }
+                });
+                if (res.status === 429 && attempt < retries) {
+                    await delay(1200 * (attempt + 1));
+                    continue;
+                }
+                if (!res.ok) {
+                    throw new Error(`HTTP ${res.status}`);
+                }
+                return res.json();
+            }
+        }
+
+        async function checkSingleMod(entry, mcVersion, loader) {
+            const searchUrl = `https://api.modrinth.com/v2/search?query=${encodeURIComponent(entry.name)}&facets=${encodeURIComponent(JSON.stringify([['project_type:mod']]))}&limit=5`;
+            const searchData = await fetchWithRetry(searchUrl);
+            const hits = searchData.hits || [];
+
+            if (hits.length === 0) {
+                return {
+                    query: entry.name,
+                    currentVersion: entry.currentVersion,
+                    status: 'missing',
+                    project: null,
+                    version: null,
+                    error: 'Мод не найден на Modrinth'
+                };
+            }
+
+            const hit = hits[0];
+            const params = new URLSearchParams();
+            if (mcVersion) params.set('game_versions', JSON.stringify([mcVersion]));
+            if (loader && loader !== 'all') params.set('loaders', JSON.stringify([loader]));
+
+            const versionsUrl = `https://api.modrinth.com/v2/project/${encodeURIComponent(hit.slug || hit.project_id)}/version?${params.toString()}`;
+            const versions = await fetchWithRetry(versionsUrl);
+
+            if (!Array.isArray(versions) || versions.length === 0) {
+                return {
+                    query: entry.name,
+                    currentVersion: entry.currentVersion,
+                    status: 'missing',
+                    project: hit,
+                    version: null,
+                    error: `Нет версии для MC ${mcVersion || 'любой'}`
+                };
+            }
+
+            return {
+                query: entry.name,
+                currentVersion: entry.currentVersion,
+                status: 'updated',
+                project: hit,
+                version: versions[0],
+                error: null
+            };
+        }
+
+        els.checkBtn.addEventListener('click', async () => {
+            const textLines = els.modsInput.value
+                .split('\n')
+                .map(line => line.trim())
+                .filter(Boolean)
+                .map(name => ({ name, currentVersion: '' }));
+
+            const fileEntries = state.detectedFiles
+                .filter(f => f.modName && f.modName.trim())
+                .map(f => ({ name: f.modName.trim(), currentVersion: f.currentVersion || '' }));
+
+            const combined = [...fileEntries, ...textLines];
+            const seen = new Set();
+            const entries = combined.filter(item => {
+                const key = item.name.toLowerCase();
+                if (seen.has(key)) return false;
+                seen.add(key);
+                return true;
+            });
+
+            if (entries.length === 0) {
+                showToast('Введите названия модов или загрузите .jar файлы.', true);
+                return;
+            }
+
+            const mcVersion = getTargetMcVersion();
+            const loader = els.modLoader.value;
+
+            els.checkBtn.disabled = true;
+            els.checkBtnText.textContent = 'Проверка...';
+            els.progressContainer.classList.remove('hidden');
+            els.summarySection.classList.remove('hidden');
+            state.results = [];
+            renderStatsAndResults();
+
+            for (let i = 0; i < entries.length; i++) {
+                const entry = entries[i];
+                const pct = Math.round(((i + 0.5) / entries.length) * 100);
+                els.progressText.textContent = `Проверяем: ${entry.name} (${i + 1}/${entries.length})`;
+                els.progressPercent.textContent = `${pct}%`;
+                els.progressBar.style.width = `${pct}%`;
+
+                try {
+                    const res = await checkSingleMod(entry, mcVersion, loader);
+                    state.results.push(res);
+                } catch (err) {
+                    state.results.push({
+                        query: entry.name,
+                        currentVersion: entry.currentVersion,
+                        status: 'error',
+                        project: null,
+                        version: null,
+                        error: err.message || 'Ошибка сети'
+                    });
+                }
+
+                renderStatsAndResults();
+                if (i < entries.length - 1) await delay(180);
+            }
+
+            els.progressText.textContent = 'Проверка завершена!';
+            els.progressPercent.textContent = '100%';
+            els.progressBar.style.width = '100%';
+            els.checkBtn.disabled = false;
+            els.checkBtnText.textContent = 'Проверить обновления';
+        });
+
+        function renderStatsAndResults() {
+            const total = state.results.length;
+            const updated = state.results.filter(r => r.status === 'updated').length;
+            const missing = state.results.filter(r => r.status === 'missing').length;
+            const errors = state.results.filter(r => r.status === 'error').length;
+
+            els.statTotal.textContent = total;
+            els.statUpdated.textContent = updated;
+            els.statMissing.textContent = missing;
+            els.statError.textContent = errors;
+
+            const hasUpdated = updated > 0;
+            els.downloadZipBtn.disabled = !hasUpdated;
+            els.copyUpdatedBtn.disabled = !hasUpdated;
+            els.exportTxtBtn.disabled = !hasUpdated;
+            els.exportJsonBtn.disabled = !hasUpdated;
+
+            const filtered = state.results.filter(r => {
+                if (state.filter === 'all') return true;
+                return r.status === state.filter;
+            });
+
+            if (filtered.length === 0) {
+                els.resultsList.innerHTML = `
+                    <div class="col-span-full bg-modrinth-card border border-modrinth-border rounded-2xl p-8 text-center text-sm text-slate-400">
+                        Нет записей для выбранного фильтра.
+                    </div>
+                `;
+                return;
+            }
+
+            els.resultsList.innerHTML = filtered.map(item => {
+                if (item.status === 'updated') {
+                    const files = (item.version && item.version.files) || [];
+                    const primaryFile = files.find(f => f.primary) || files[0];
+                    const icon = item.project.icon_url || 'https://placehold.co/64x64/161b22/1bd96a?text=MOD';
+                    const versionLabel = item.currentVersion
+                        ? `${escapeHtml(item.currentVersion)} → <span class="text-modrinth-green font-semibold">${escapeHtml(item.version.version_number)}</span>`
+                        : `<span class="text-modrinth-green font-semibold">${escapeHtml(item.version.version_number)}</span>`;
+
+                    return `
+                        <article class="bg-modrinth-card border border-modrinth-border hover:border-modrinth-green/50 rounded-2xl p-4 sm:p-5 flex gap-4 transition-all">
+                            <img src="${escapeHtml(icon)}" alt="${escapeHtml(item.project.title)}"
+                                onerror="this.src='https://placehold.co/64x64/161b22/1bd96a?text=MOD'"
+                                class="w-14 h-14 rounded-xl object-cover bg-modrinth-dark border border-modrinth-border shrink-0">
+                            <div class="min-w-0 flex-1 space-y-2">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div class="min-w-0">
+                                        <h3 class="font-bold text-white truncate">${escapeHtml(item.project.title)}</h3>
+                                        <p class="text-xs text-slate-400">Версия: ${versionLabel}</p>
+                                    </div>
+                                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-modrinth-green/15 text-modrinth-green border border-modrinth-green/30 shrink-0">
+                                        Обновлен
+                                    </span>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-300">
+                                    ${(item.version.loaders || []).map(l => `<span class="px-2 py-0.5 rounded bg-modrinth-dark border border-modrinth-border">${escapeHtml(l)}</span>`).join('')}
+                                    ${item.version.date_published ? `<span class="text-slate-400 ml-1">${formatDate(item.version.date_published)}</span>` : ''}
+                                </div>
+                                <div class="pt-1 flex items-center gap-3">
+                                    ${primaryFile && primaryFile.url
+                                        ? `<a href="${escapeHtml(primaryFile.url)}" download="${escapeHtml(primaryFile.filename || '')}" class="text-xs font-semibold text-modrinth-green hover:underline">Скачать .jar</a>`
+                                        : ''}
+                                    <a href="https://modrinth.com/mod/${encodeURIComponent(item.project.slug)}" target="_blank" rel="noopener noreferrer" class="text-xs text-slate-400 hover:text-white">
+                                        Страница Modrinth →
+                                    </a>
+                                </div>
+                            </div>
+                        </article>
+                    `;
+                }
+
+                const isErr = item.status === 'error';
+                return `
+                    <article class="bg-modrinth-card border ${isErr ? 'border-rose-500/30' : 'border-amber-500/30'} rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <h3 class="font-semibold text-slate-200 truncate">${escapeHtml(item.query)}</h3>
+                            <p class="text-xs ${isErr ? 'text-rose-400' : 'text-amber-400'} mt-0.5">${escapeHtml(item.error || 'Не найдено')}</p>
+                        </div>
+                        <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full shrink-0 ${
+                            isErr
+                                ? 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
+                                : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                        }">
+                            ${isErr ? 'Ошибка' : 'Нет версии'}
+                        </span>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        // Фильтры
+        els.filterButtons.querySelectorAll('.filter-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.filter = btn.dataset.filter;
+                els.filterButtons.querySelectorAll('.filter-btn').forEach(b => {
+                    const active = b.dataset.filter === state.filter;
+                    b.className = active
+                        ? 'filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-modrinth-green text-[#0d1117] cursor-pointer'
+                        : 'filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-modrinth-dark text-slate-300 hover:text-white border border-modrinth-border cursor-pointer';
+                });
+                renderStatsAndResults();
+            });
+        });
+
+        // Копирование списка
+        els.copyUpdatedBtn.addEventListener('click', () => {
+            const updatedItems = state.results.filter(r => r.status === 'updated');
+            if (updatedItems.length === 0) return;
+            const text = updatedItems
+                .map(r => `${r.project.title} — ${r.version.version_number}`)
+                .join('\n');
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast('Список обновленных модов скопирован!');
+        });
+
+        function downloadBlobFile(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1500);
+        }
+
+        // Экспорт TXT
+        els.exportTxtBtn.addEventListener('click', () => {
+            const updatedItems = state.results.filter(r => r.status === 'updated');
+            if (updatedItems.length === 0) return;
+            const mcVer = getTargetMcVersion() || 'any';
+            const loader = els.modLoader.value;
+            const lines = [
+                `Minecraft Mod Updates (${mcVer}, ${loader})`,
+                `Дата: ${new Date().toLocaleString('ru-RU')}`,
+                '----------------------------------------',
+                ...updatedItems.map(r => {
+                    const prev = r.currentVersion ? `${r.currentVersion} -> ` : '';
+                    const files = (r.version && r.version.files) || [];
+                    const primary = files.find(f => f.primary) || files[0];
+                    return `- ${r.project.title}: ${prev}${r.version.version_number}${primary && primary.url ? ` (${primary.url})` : ''}`;
+                })
+            ];
+            downloadBlobFile(new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' }), `mods-${mcVer}-${loader}.txt`);
+            showToast('TXT-отчет скачан.');
+        });
+
+        // Экспорт JSON
+        els.exportJsonBtn.addEventListener('click', () => {
+            const updatedItems = state.results.filter(r => r.status === 'updated');
+            if (updatedItems.length === 0) return;
+            const mcVer = getTargetMcVersion() || 'any';
+            const loader = els.modLoader.value;
+            const payload = {
+                minecraft_version: mcVer,
+                loader,
+                exported_at: new Date().toISOString(),
+                count: updatedItems.length,
+                mods: updatedItems.map(r => {
+                    const files = (r.version && r.version.files) || [];
+                    const primary = files.find(f => f.primary) || files[0];
+                    return {
+                        title: r.project.title,
+                        slug: r.project.slug,
+                        previous_version: r.currentVersion || null,
+                        version: r.version.version_number,
+                        date_published: r.version.date_published,
+                        loaders: r.version.loaders || [],
+                        download_url: primary ? primary.url : null,
+                        filename: primary ? primary.filename : null
+                    };
+                })
+            };
+            downloadBlobFile(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' }), `mods-${mcVer}-${loader}.json`);
+            showToast('JSON-отчет скачан.');
+        });
+
+        // Скачивание всех обновленных модов одним ZIP-архивом
+        els.downloadZipBtn.addEventListener('click', async () => {
+            const updatedItems = state.results.filter(r => r.status === 'updated');
+            if (updatedItems.length === 0) return;
+
+            if (typeof JSZip === 'undefined') {
+                showToast('Библиотека JSZip не загрузилась. Проверьте подключение к сети.', true);
+                return;
+            }
+
+            els.downloadZipBtn.disabled = true;
+            const zip = new JSZip();
+            let addedCount = 0;
+            let failedCount = 0;
+
+            try {
+                for (let i = 0; i < updatedItems.length; i++) {
+                    const item = updatedItems[i];
+                    const files = (item.version && item.version.files) || [];
+                    const primaryFile = files.find(f => f.primary) || files[0];
+
+                    if (!primaryFile || !primaryFile.url) {
+                        failedCount++;
+                        continue;
+                    }
+
+                    els.downloadZipText.textContent = `Загрузка ${i + 1}/${updatedItems.length}...`;
+
+                    try {
+                        const response = await fetch(primaryFile.url);
+                        if (!response.ok) {
+                            throw new Error(`HTTP ${response.status}`);
+                        }
+                        const blob = await response.blob();
+                        const fileName = primaryFile.filename || `${item.project.slug}-${item.version.version_number}.jar`;
+                        zip.file(fileName, blob);
+                        addedCount++;
+                    } catch (err) {
+                        console.warn(`Не удалось скачать ${item.project.title}:`, err);
+                        failedCount++;
+                    }
+                }
+
+                if (addedCount === 0) {
+                    showToast('Не удалось скачать ни один .jar файл (возможно, мешает CORS).', true);
+                    return;
+                }
+
+                els.downloadZipText.textContent = 'Упаковка ZIP...';
+                const zipBlob = await zip.generateAsync({ type: 'blob' });
+
+                const mcVer = (getTargetMcVersion() || 'mods').replace(/[^a-zA-Z0-9._-]/g, '_');
+                const loader = els.modLoader.value || 'all';
+                const archiveName = `minecraft-${mcVer}-${loader}-mods.zip`;
+
+                downloadBlobFile(zipBlob, archiveName);
+
+                if (failedCount > 0) {
+                    showToast(`ZIP готов (${addedCount} модов). Не удалось загрузить: ${failedCount}.`, true);
+                } else {
+                    showToast(`Архив ${archiveName} скачан (${addedCount} модов)!`);
+                }
+            } catch (err) {
+                console.error('Ошибка сборки ZIP:', err);
+                showToast('Ошибка при создании ZIP-архива.', true);
+            } finally {
+                els.downloadZipText.textContent = 'Скачать ZIP';
+                els.downloadZipBtn.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>
